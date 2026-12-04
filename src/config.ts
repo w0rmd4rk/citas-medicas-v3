@@ -49,13 +49,14 @@ export const config = {
   // confiar en 1 salto para ver la IP real de cada persona; sin esto TODOS compartian el mismo limite.
   // En local queda en 0: si se confiara, cualquiera podria falsificar X-Forwarded-For y saltarse el limite.
   // Render define la variable RENDER=true; TRUST_PROXY permite ajustarlo a mano.
-  // En Render se confia solo en las IPs privadas de su red interna (sus proxies); la primera IP publica
-  // de derecha a izquierda en X-Forwarded-For es la del cliente.
+  // En Render la cadena es: cliente -> Cloudflare -> proxy interno -> balanceador interno (3 saltos).
+  // Con 3 saltos de confianza, req.ip es la IP real del cliente; una IP falsa que mande el cliente en
+  // X-Forwarded-For queda a la izquierda de la suya y se ignora.
   trustProxy: ((): number | string => {
     const v = (process.env.TRUST_PROXY ?? '').trim();
     if (/^\d+$/.test(v)) return Number(v);
     if (v) return v;
-    return process.env.RENDER ? 'loopback, linklocal, uniquelocal' : 0;
+    return process.env.RENDER ? 3 : 0;
   })(),
 
   // Rate limit parejo para toda la API: 10 peticiones cada 5 minutos por IP
