@@ -6,9 +6,11 @@ services:
     plan: free
     autoDeploy: false          # el despliegue lo dispara el CD de GitHub Actions
     healthCheckPath: /health
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build   # incluye TypeScript aunque NODE_ENV=production
     startCommand: npm run render-start
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: HOST
