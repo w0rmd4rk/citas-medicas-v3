@@ -29,6 +29,8 @@ if (total === 0) console.warn('La base esta vacia: corre "npm run populate" para
 
 const app = express();
 app.disable('x-powered-by'); // no anunciar que el servidor usa Express
+// IP real del cliente detras del proxy de Render (rate limit por persona). En local vale 0 (no se confia).
+app.set('trust proxy', config.trustProxy);
 
 // 1) [IMPLEMENTACION 2] helmet: CSP, HSTS, frameguard, noSniff y Referrer-Policy en TODAS las respuestas
 app.use(cabecerasSeguridad);
@@ -44,7 +46,8 @@ app.get('/health', (_req, res) => {
 // 3) [V2] Timeout: si una peticion no se responde en 5 s -> 503
 app.use(timeout(config.timeoutMs));
 
-app.use(morgan('dev'));
+// En produccion el log de acceso incluye la IP del cliente (auditoria); en desarrollo, formato corto con colores
+app.use(morgan(config.entorno === 'production' ? ':remote-addr :method :url :status :response-time ms' : 'dev'));
 
 // 4) Paginas demo (HTML, CSS, JS). No cuentan para el rate limit: no son entradas de datos
 app.use(express.static(path.join(__dirname, '..', 'public')));

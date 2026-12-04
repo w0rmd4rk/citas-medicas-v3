@@ -148,3 +148,19 @@ describe('CORS', () => {
     assert.equal(r.status, 200);
   });
 });
+
+describe('Rate limit por persona', () => {
+  test('una cabecera X-Forwarded-For falsa no reinicia el contador', async () => {
+    const pedir = (ip: string) =>
+      fetch(`${BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body: JSON.stringify({ username: 'nadie', password: 'x' }),
+      });
+    const restantes = (r: Response) => Number(r.headers.get('ratelimit-remaining'));
+    const r1 = await pedir('1.1.1.1');
+    const r2 = await pedir('2.2.2.2');
+    // Si el servidor creyera la cabecera, cada "IP" tendria su propio contador y r2 no bajaria
+    assert.equal(restantes(r2), restantes(r1) - 1);
+  });
+});
