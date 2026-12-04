@@ -49,7 +49,14 @@ export const config = {
   // confiar en 1 salto para ver la IP real de cada persona; sin esto TODOS compartian el mismo limite.
   // En local queda en 0: si se confiara, cualquiera podria falsificar X-Forwarded-For y saltarse el limite.
   // Render define la variable RENDER=true; TRUST_PROXY permite ajustarlo a mano.
-  trustProxy: entero(process.env.TRUST_PROXY, process.env.RENDER ? 1 : 0),
+  // En Render se confia solo en las IPs privadas de su red interna (sus proxies); la primera IP publica
+  // de derecha a izquierda en X-Forwarded-For es la del cliente.
+  trustProxy: ((): number | string => {
+    const v = (process.env.TRUST_PROXY ?? '').trim();
+    if (/^\d+$/.test(v)) return Number(v);
+    if (v) return v;
+    return process.env.RENDER ? 'loopback, linklocal, uniquelocal' : 0;
+  })(),
 
   // Rate limit parejo para toda la API: 10 peticiones cada 5 minutos por IP
   rateLimitVentanaMin: entero(process.env.RATE_LIMIT_WINDOW_MIN, 5),

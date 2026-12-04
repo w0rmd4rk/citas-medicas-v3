@@ -47,7 +47,7 @@ app.get('/health', (_req, res) => {
 app.use(timeout(config.timeoutMs));
 
 // En produccion el log de acceso incluye la IP del cliente (auditoria); en desarrollo, formato corto con colores
-app.use(morgan(config.entorno === 'production' ? ':remote-addr :method :url :status :response-time ms' : 'dev'));
+app.use(morgan(config.entorno === 'production' ? ':remote-addr xff=":req[x-forwarded-for]" :method :url :status :response-time ms' : 'dev'));
 
 // 4) Paginas demo (HTML, CSS, JS). No cuentan para el rate limit: no son entradas de datos
 app.use(express.static(path.join(__dirname, '..', 'public')));
