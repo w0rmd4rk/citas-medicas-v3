@@ -39,9 +39,10 @@ export const config = {
   horaFin: entero(process.env.WORK_END_HOUR, 17),
 
   // Origenes extra permitidos por CORS (produccion, p. ej. https://citas-medicas-v3.onrender.com)
-  origenesPermitidos: (process.env.ALLOWED_ORIGINS ?? '')
-    .split(',')
-    .map((o) => o.trim())
+  // Ademas se agrega RENDER_EXTERNAL_URL, que Render define solo con la URL publica exacta del servicio.
+  // Se quitan espacios y la "/" final para que un error de captura no bloquee la app (sigue siendo lista exacta).
+  origenesPermitidos: [...(process.env.ALLOWED_ORIGINS ?? '').split(','), process.env.RENDER_EXTERNAL_URL ?? '']
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 
   // Rate limit parejo para toda la API: 10 peticiones cada 5 minutos por IP
