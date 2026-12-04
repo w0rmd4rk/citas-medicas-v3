@@ -45,8 +45,8 @@ export const config = {
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 
-  // Proxies de confianza (cuantos saltos). En Render la peticion llega a traves de su proxy, asi que hay que
-  // confiar en 1 salto para ver la IP real de cada persona; sin esto TODOS compartian el mismo limite.
+  // Proxies de confianza (cuantos saltos). Sin esto, en Render la app veia la IP de su proxy y TODOS los
+  // usuarios compartian el mismo limite de peticiones.
   // En local queda en 0: si se confiara, cualquiera podria falsificar X-Forwarded-For y saltarse el limite.
   // Render define la variable RENDER=true; TRUST_PROXY permite ajustarlo a mano.
   // En Render la cadena es: cliente -> Cloudflare -> proxy interno -> balanceador interno (3 saltos).
