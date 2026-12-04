@@ -8,7 +8,7 @@ import { crearTablas, db } from './db';
 
 crearTablas();
 const { total } = db.prepare('SELECT COUNT(*) AS total FROM usuarios').get() as { total: number };
-db.close();
+// No se cierra la conexion: index.ts reutiliza este mismo modulo db (queda en cache de require).
 
 if (total === 0) {
   console.log('Base vacia: corriendo populate...');
