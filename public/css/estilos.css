@@ -1,0 +1,152 @@
+/* Hoja unica de estilos. La CSP (style-src 'self') prohibe estilos en linea. */
+:root {
+  --papel: #fafbf9;
+  --tinta: #1c2b2e;
+  --tenue: #5b6b6e;
+  --quirofano: #0f5c5b;
+  --quirofano-oscuro: #0a4443;
+  --menta: #e3efea;
+  --linea: #c9d6d1;
+  --alerta: #a4262c;
+  --alerta-fondo: #fbeceb;
+  --ok: #2e6b3f;
+  --ok-fondo: #e6f2e8;
+  --radio: 6px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--papel);
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem clamp(1rem, 4vw, 3rem);
+  background: var(--quirofano);
+  color: #fff;
+}
+.barra h1 { margin: 0; font-size: 1.15rem; font-weight: 650; letter-spacing: 0.01em; }
+.barra .quien { display: flex; align-items: center; gap: 0.75rem; font-size: 0.95rem; }
+
+/* La "pulsera" de hospital con el rol: el unico elemento con personalidad */
+.pulsera {
+  display: inline-block;
+  padding: 0.15rem 0.7rem 0.15rem 1.1rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--quirofano-oscuro);
+  font-weight: 650;
+  font-size: 0.85rem;
+  position: relative;
+}
+.pulsera::before {
+  content: "";
+  position: absolute;
+  left: 0.45rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: -0.2rem;
+  border-radius: 50%;
+  background: var(--quirofano);
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem;
+}
+
+section { margin-top: 2rem; }
+section:first-child { margin-top: 0.5rem; }
+h2 { font-size: 1.25rem; font-weight: 650; margin: 0 0 0.25rem; }
+.nota { color: var(--tenue); margin: 0 0 1rem; max-width: 60ch; }
+
+.doble { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+
+.panel {
+  background: #fff;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  padding: 1.25rem;
+}
+
+form { display: grid; gap: 0.85rem; }
+label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.92rem; }
+input, select, textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: #fff;
+  color: var(--tinta);
+}
+textarea { min-height: 5.5rem; resize: vertical; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--quirofano);
+  border-radius: var(--radio);
+  background: var(--quirofano);
+  color: #fff;
+  cursor: pointer;
+  justify-self: start;
+}
+button:hover { background: var(--quirofano-oscuro); }
+button.secundario { background: #fff; color: var(--quirofano); }
+button.secundario:hover { background: var(--menta); }
+button.peligro { background: #fff; color: var(--alerta); border-color: var(--alerta); }
+button.peligro:hover { background: var(--alerta-fondo); }
+.barra button { border-color: #fff; }
+button:disabled { opacity: 0.55; cursor: wait; }
+
+:focus-visible { outline: 3px solid #f2b84b; outline-offset: 2px; }
+
+.mensaje { margin: 0.75rem 0 0; padding: 0.6rem 0.8rem; border-radius: var(--radio); }
+.mensaje.error { background: var(--alerta-fondo); color: var(--alerta); }
+.mensaje.ok { background: var(--ok-fondo); color: var(--ok); }
+.mensaje ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+
+.tabla-envoltura { overflow-x: auto; border: 1px solid var(--linea); border-radius: var(--radio); background: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--linea); vertical-align: top; }
+th { background: var(--menta); font-weight: 650; }
+tr:last-child td { border-bottom: 0; }
+td .acciones { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+td button { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
+.vacio { color: var(--tenue); padding: 1rem; }
+
+.estado { font-weight: 600; }
+.estado-pendiente { color: var(--quirofano); }
+.estado-atendida { color: var(--ok); }
+.estado-cancelada { color: var(--alerta); }
+
+.fila-acciones { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; margin-bottom: 0.9rem; }
+
+.pestanas { display: flex; gap: 0.25rem; border-bottom: 2px solid var(--linea); margin-bottom: 1.25rem; flex-wrap: wrap; }
+.pestanas button { background: transparent; color: var(--tenue); border: 0; border-radius: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.pestanas button[aria-selected="true"] { color: var(--quirofano); border-bottom-color: var(--quirofano); }
+.pestanas button:hover { background: var(--menta); }
+
+.acceso { max-width: 58rem; }
+.acceso h2 { margin-bottom: 1rem; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Formulario angosto a la izquierda, tabla con el resto del ancho */
+.lado { display: grid; gap: 2rem; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); align-items: start; }
+@media (max-width: 52rem) { .lado { grid-template-columns: 1fr; } }
+td.sin-corte, td:first-child { white-space: nowrap; }

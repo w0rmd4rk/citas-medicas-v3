@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citas médicas · Paciente</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/paciente.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <h1>Citas médicas</h1>
+    <div class="quien">
+      <span class="pulsera">Paciente</span>
+      <span id="nombre-usuario"></span>
+      <button id="salir" class="secundario" type="button">Cerrar sesión</button>
+    </div>
+  </header>
+  <main>
+    <div class="lado">
+      <section class="panel" aria-labelledby="t-pedir">
+        <h2 id="t-pedir">Pedir cita</h2>
+        <p class="nota">Elige médico y día; la hora la asigna el sistema según disponibilidad.</p>
+        <form id="form-cita" novalidate>
+          <label>Médico
+            <select name="medicoId" id="medicos" required></select>
+          </label>
+          <label>Fecha
+            <input name="fecha" id="fecha" type="date" required>
+          </label>
+          <label>Síntomas
+            <textarea name="sintomas" required maxlength="500"></textarea>
+          </label>
+          <button type="submit">Solicitar cita</button>
+        </form>
+        <div id="msg-cita" aria-live="polite"></div>
+      </section>
+
+      <section aria-labelledby="t-mis">
+        <h2 id="t-mis">Mis citas</h2>
+        <div class="fila-acciones">
+          <button id="recargar" class="secundario" type="button">Actualizar</button>
+        </div>
+        <div id="msg-mis" aria-live="polite"></div>
+        <div id="lista-citas"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

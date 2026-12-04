@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citas médicas · Acceso</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/inicio.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <h1>Citas médicas</h1>
+  </header>
+  <main class="acceso">
+    <div class="doble">
+      <section class="panel" aria-labelledby="t-login">
+        <h2 id="t-login">Iniciar sesión</h2>
+        <p class="nota">Pacientes, médicos y administración entran por aquí.</p>
+        <form id="form-login" novalidate>
+          <label>Usuario
+            <input name="username" autocomplete="username" required maxlength="30">
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" autocomplete="current-password" required maxlength="72">
+          </label>
+          <button type="submit">Entrar</button>
+        </form>
+        <div id="msg-login" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="t-registro">
+        <h2 id="t-registro">Soy paciente nuevo</h2>
+        <p class="nota">Crea tu cuenta para pedir y consultar tus citas.</p>
+        <form id="form-registro" novalidate>
+          <label>Nombre completo
+            <input name="nombre" autocomplete="name" required maxlength="80">
+          </label>
+          <label>NSS
+            <input name="nss" inputmode="numeric" required maxlength="11">
+          </label>
+          <label>CURP
+            <input name="curp" required maxlength="18" autocapitalize="characters">
+          </label>
+          <label>Teléfono
+            <input name="telefono" inputmode="numeric" autocomplete="tel" required maxlength="10">
+          </label>
+          <label>Usuario
+            <input name="username" autocomplete="username" required maxlength="30">
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" autocomplete="new-password" required maxlength="72">
+          </label>
+          <button type="submit">Crear cuenta</button>
+        </form>
+        <div id="msg-registro" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

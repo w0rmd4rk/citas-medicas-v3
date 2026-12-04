@@ -1,0 +1,51 @@
+name: CD
+
+# Despliegue continuo: corre SOLO cuando el workflow "CI" termina bien en main.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # tambien se puede lanzar a mano desde la pestana Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-render
+  cancel-in-progress: false # nunca cortar un despliegue a medias
+
+jobs:
+  desplegar:
+    name: Desplegar en Render
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RENDER_API: https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}
+    steps:
+      - name: Disparar el despliegue con la API de Render
+        id: deploy
+        run: |
+          RESP=$(curl -sS --fail -X POST "$RENDER_API/deploys" \
+            -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{"clearCache":"do_not_clear"}')
+          echo "id=$(echo "$RESP" | jq -r '.id')" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar a que el despliegue quede en vivo
+        run: |
+          for i in $(seq 1 60); do
+            STATUS=$(curl -sS "$RENDER_API/deploys/${{ steps.deploy.outputs.id }}" \
+              -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" | jq -r '.status')
+            echo "Estado: $STATUS"
+            case "$STATUS" in
+              live) exit 0 ;;
+              build_failed|update_failed|canceled|deactivated) exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "Tiempo agotado esperando el despliegue"; exit 1
+
+      - name: Prueba de humo (GET /health)
+        run: curl -sS --fail --retry 5 --retry-delay 10 "${{ secrets.APP_URL }}/health"

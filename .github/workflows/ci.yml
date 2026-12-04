@@ -1,0 +1,77 @@
+name: CI
+
+# Integracion continua: se ejecuta en cada push y en cada pull request a main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Job 1: instala, compila y corre las pruebas de la API (SQLite de prueba)
+  pruebas:
+    name: Pruebas (typecheck, build y tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar tipos (TypeScript)
+        run: npm run typecheck
+
+      - name: Compilar
+        run: npm run build
+
+      - name: Correr las pruebas
+        run: npm test
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET_TEST }}
+
+  # Job 2: analisis estatico con Semgrep (OWASP Top 10). Solo corre si las pruebas pasaron
+  semgrep:
+    name: Semgrep (OWASP Top 10)
+    needs: pruebas
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      - name: Permitir el directorio de trabajo en git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Escanear con las reglas OWASP Top 10
+        run: >
+          semgrep scan src public
+          --config p/owasp-top-ten
+          --config p/typescript
+          --config p/nodejs
+          --config p/jwt
+          --config p/javascript
+          --exclude node_modules --exclude tests
+          --error --metrics=off
+          --sarif --output semgrep.sarif
+
+      - name: Guardar el reporte de Semgrep
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif

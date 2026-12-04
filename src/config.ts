@@ -1,0 +1,53 @@
+/*
+ * Configuracion central. Todo sale del archivo .env para no dejar
+ * secretos ni valores sensibles escritos en el codigo.
+ */
+import 'dotenv/config';
+
+const entero = (valor: string | undefined, porDefecto: number): number => {
+  const n = Number.parseInt(valor ?? '', 10);
+  return Number.isNaN(n) ? porDefecto : n;
+};
+
+// Buena practica: si el secreto del JWT falta o es debil, el servidor NO arranca.
+// (En la V2 habia un valor por defecto; si alguien olvidaba el .env, cualquiera
+// que leyera el codigo podia firmar tokens de administrador.)
+const jwtSecret = process.env.JWT_SECRET ?? '';
+if (jwtSecret.length < 32) {
+  throw new Error(
+    'JWT_SECRET falta o tiene menos de 32 caracteres. Revisa tu archivo .env (instrucciones en .env.example).'
+  );
+}
+
+export const config = {
+  entorno: process.env.NODE_ENV ?? 'development',
+  port: entero(process.env.PORT, 3000),
+  // El servidor solo escucha en la interfaz local
+  host: process.env.HOST ?? '127.0.0.1',
+  dbPath: process.env.DB_PATH ?? 'data/citas.db',
+
+  // JWT + sesiones
+  jwtSecret,
+  jwtExpiraMin: entero(process.env.JWT_EXPIRA_MIN, 30),
+  jwtEmisor: 'citas-medicas-api',
+  jwtAudiencia: 'citas-medicas-web',
+  maxSesionesPorUsuario: entero(process.env.MAX_SESIONES, 3),
+  bcryptRondas: 12,
+
+  // Horario de atencion
+  horaInicio: entero(process.env.WORK_START_HOUR, 9),
+  horaFin: entero(process.env.WORK_END_HOUR, 17),
+
+  // Origenes extra permitidos por CORS (produccion, p. ej. https://citas-medicas-v3.onrender.com)
+  origenesPermitidos: (process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+
+  // Rate limit parejo para toda la API: 10 peticiones cada 5 minutos por IP
+  rateLimitVentanaMin: entero(process.env.RATE_LIMIT_WINDOW_MIN, 5),
+  rateLimitMax: entero(process.env.RATE_LIMIT_MAX, 10),
+
+  // Timeout de 5 segundos
+  timeoutMs: entero(process.env.REQUEST_TIMEOUT_MS, 5000),
+} as const;

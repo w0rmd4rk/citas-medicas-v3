@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citas médicas · Administración</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/admin.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <h1>Citas médicas</h1>
+    <div class="quien">
+      <span class="pulsera">Administración</span>
+      <span id="nombre-usuario"></span>
+      <button id="salir" class="secundario" type="button">Cerrar sesión</button>
+    </div>
+  </header>
+  <main>
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" data-panel="citas" aria-selected="true">Citas</button>
+      <button type="button" role="tab" data-panel="medicos" aria-selected="false">Médicos</button>
+      <button type="button" role="tab" data-panel="pacientes" aria-selected="false">Pacientes</button>
+      <button type="button" role="tab" data-panel="sesiones" aria-selected="false">Sesiones abiertas</button>
+    </nav>
+    <div id="msg" aria-live="polite"></div>
+
+    <section id="panel-citas" role="tabpanel">
+      <p class="nota">Cambia el estado de una cita o elimínala.</p>
+      <div id="tabla-citas"></div>
+    </section>
+
+    <section id="panel-medicos" role="tabpanel" hidden>
+      <div class="doble">
+        <div id="tabla-medicos"></div>
+        <div class="panel">
+          <h2>Alta de médico</h2>
+          <form id="form-medico" novalidate>
+            <label>Nombre <input name="nombre" required maxlength="80"></label>
+            <label>Especialidad <input name="especialidad" required maxlength="60"></label>
+            <label>Usuario <input name="username" required maxlength="30" autocomplete="off"></label>
+            <label>Contraseña <input name="password" type="password" required maxlength="72" autocomplete="new-password"></label>
+            <button type="submit">Registrar médico</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-pacientes" role="tabpanel" hidden>
+      <p class="nota">Cuentas de paciente registradas (solo lectura).</p>
+      <div id="tabla-pacientes"></div>
+    </section>
+
+    <section id="panel-sesiones" role="tabpanel" hidden>
+      <p class="nota">Si un token se filtró, revoca su sesión: deja de funcionar al instante.</p>
+      <div id="tabla-sesiones"></div>
+    </section>
+  </main>
+</body>
+</html>

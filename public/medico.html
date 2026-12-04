@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citas médicas · Médico</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/medico.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <h1>Citas médicas</h1>
+    <div class="quien">
+      <span class="pulsera">Médico</span>
+      <span id="nombre-usuario"></span>
+      <button id="salir" class="secundario" type="button">Cerrar sesión</button>
+    </div>
+  </header>
+  <main>
+    <section aria-labelledby="t-agenda">
+      <h2 id="t-agenda">Agenda del día</h2>
+      <p class="nota">Citas pendientes y atendidas, ordenadas por hora.</p>
+      <form id="form-fecha" class="fila-acciones" novalidate>
+        <label>Fecha
+          <input id="fecha" name="fecha" type="date" required>
+        </label>
+        <button type="submit">Ver citas</button>
+      </form>
+      <div id="msg" aria-live="polite"></div>
+      <div id="agenda"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Blueprint de Render: un solo servicio (la API sirve tambien el frontend de /public)
+services:
+  - type: web
+    name: citas-medicas-v3
+    runtime: node
+    plan: free
+    autoDeploy: false          # el despliegue lo dispara el CD de GitHub Actions
+    healthCheckPath: /health
+    buildCommand: npm ci && npm run build
+    startCommand: npm run render-start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false            # https://citas-medicas-v3.onrender.com
