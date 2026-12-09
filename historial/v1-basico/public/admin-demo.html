@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Panel del administrador</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; }
+  h2 { font-size: 1.05rem; margin-top: 32px; }
+  label { display: block; margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+  input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 12px; padding: 8px 14px; font-size: 0.95rem; cursor: pointer; }
+  #panel { display: none; }
+  .item { border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .item button { background: #b71c1c; color: white; border: none; border-radius: 4px; margin-top: 8px; }
+  #mensaje { margin-top: 12px; padding: 10px; border-radius: 6px; font-size: 0.9rem; white-space: pre-wrap; }
+  .exito { background: #e6f4ea; color: #1e7e34; }
+  .error { background: #fbe9e7; color: #b71c1c; }
+  fieldset { border: 1px solid #ddd; border-radius: 6px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Panel del administrador</h1>
+
+  <form id="form-login">
+    <label>Usuario
+      <input type="text" id="username" required />
+    </label>
+    <label>Contraseña
+      <input type="password" id="password" required />
+    </label>
+    <button type="submit">Iniciar sesión</button>
+  </form>
+
+  <div id="mensaje" style="display:none;"></div>
+
+  <div id="panel">
+    <p id="saludo"></p>
+
+    <h2>Médicos</h2>
+    <fieldset>
+      <legend>Agregar médico</legend>
+      <form id="form-medico">
+        <label>Nombre <input type="text" id="m-nombre" required /></label>
+        <label>Especialidad <input type="text" id="m-especialidad" required /></label>
+        <label>Username <input type="text" id="m-username" required /></label>
+        <label>Password <input type="password" id="m-password" required /></label>
+        <button type="submit">Agregar médico</button>
+      </form>
+    </fieldset>
+    <button id="btn-refrescar-medicos">Refrescar lista de médicos</button>
+    <div id="lista-medicos"></div>
+
+    <h2>Citas</h2>
+    <button id="btn-refrescar-citas">Refrescar lista de citas</button>
+    <div id="lista-citas"></div>
+  </div>
+
+<script>
+  const API_BASE = window.location.origin;
+  let token = null;
+
+  function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensaje');
+    el.style.display = 'block';
+    el.className = tipo;
+    el.textContent = texto;
+  }
+
+  document.getElementById('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        mostrarMensaje(data.error || 'No se pudo iniciar sesión', 'error');
+        return;
+      }
+      if (data.role !== 'administrador') {
+        mostrarMensaje('Estas credenciales no son de administrador (son de médico). Usa el panel de médico.', 'error');
+        return;
+      }
+
+      token = data.token;
+      document.getElementById('mensaje').style.display = 'none';
+      document.getElementById('form-login').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      document.getElementById('saludo').textContent = `Sesión iniciada como administrador (expira en ${data.expiresIn})`;
+      cargarMedicos();
+      cargarCitas();
+    } catch (err) {
+      mostrarMensaje('No se pudo conectar con el servidor.', 'error');
+    }
+  });
+
+  document.getElementById('form-medico').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+      nombre: document.getElementById('m-nombre').value,
+      especialidad: document.getElementById('m-especialidad').value,
+      username: document.getElementById('m-username').value,
+      password: document.getElementById('m-password').value,
+    };
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/medicos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        mostrarMensaje(data.error || 'No se pudo agregar el médico', 'error');
+        return;
+      }
+      mostrarMensaje(`Médico "${data.nombre}" agregado correctamente.`, 'exito');
+      e.target.reset();
+      cargarMedicos();
+    } catch (err) {
+      mostrarMensaje('No se pudo conectar con el servidor.', 'error');
+    }
+  });
+
+  async function cargarMedicos() {
+    const cont = document.getElementById('lista-medicos');
+    cont.innerHTML = 'Cargando...';
+    const res = await fetch(`${API_BASE}/api/admin/medicos`, { headers: { Authorization: `Bearer ${token}` } });
+    const medicos = await res.json();
+    if (!res.ok) { cont.innerHTML = ''; mostrarMensaje(medicos.error, 'error'); return; }
+    if (!medicos.length) { cont.innerHTML = '<p>No hay médicos registrados.</p>'; return; }
+    cont.innerHTML = medicos.map(m => `
+      <div class="item" data-id="${m.id}">
+        <strong>${m.nombre}</strong> — ${m.especialidad} (usuario: ${m.username})
+        <br/><button data-eliminar-medico="${m.id}">Eliminar médico</button>
+      </div>
+    `).join('');
+    cont.querySelectorAll('[data-eliminar-medico]').forEach(btn => {
+      btn.addEventListener('click', () => eliminarMedico(btn.getAttribute('data-eliminar-medico')));
+    });
+  }
+
+  async function eliminarMedico(id) {
+    const res = await fetch(`${API_BASE}/api/admin/medicos/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (!res.ok) { mostrarMensaje(data.error, 'error'); return; }
+    mostrarMensaje('Médico eliminado.', 'exito');
+    cargarMedicos();
+  }
+
+  async function cargarCitas() {
+    const cont = document.getElementById('lista-citas');
+    cont.innerHTML = 'Cargando...';
+    const res = await fetch(`${API_BASE}/api/admin/citas`, { headers: { Authorization: `Bearer ${token}` } });
+    const citas = await res.json();
+    if (!res.ok) { cont.innerHTML = ''; mostrarMensaje(citas.error, 'error'); return; }
+    if (!citas.length) { cont.innerHTML = '<p>No hay citas registradas.</p>'; return; }
+    cont.innerHTML = citas.map(c => `
+      <div class="item" data-id="${c.id}">
+        <strong>${c.fecha} ${c.hora}</strong> — ${c.nombre} con ${c.medicoNombre} (${c.estado})
+        <br/>Síntomas: ${c.sintomas}
+        <br/><button data-eliminar-cita="${c.id}">Eliminar cita</button>
+      </div>
+    `).join('');
+    cont.querySelectorAll('[data-eliminar-cita]').forEach(btn => {
+      btn.addEventListener('click', () => eliminarCita(btn.getAttribute('data-eliminar-cita')));
+    });
+  }
+
+  async function eliminarCita(id) {
+    const res = await fetch(`${API_BASE}/api/admin/citas/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (!res.ok) { mostrarMensaje(data.error, 'error'); return; }
+    mostrarMensaje('Cita eliminada.', 'exito');
+    cargarCitas();
+  }
+
+  document.getElementById('btn-refrescar-medicos').addEventListener('click', cargarMedicos);
+  document.getElementById('btn-refrescar-citas').addEventListener('click', cargarCitas);
+</script>
+</body>
+</html>

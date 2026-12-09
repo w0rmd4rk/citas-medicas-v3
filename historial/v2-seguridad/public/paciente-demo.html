@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Solicitar cita médica</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin-top: 12px; font-size: 0.9rem; font-weight: 600; }
+  input, select, textarea { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 20px; padding: 10px 16px; font-size: 1rem; cursor: pointer; }
+  #resultado { margin-top: 20px; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.9rem; }
+  .exito { background: #e6f4ea; color: #1e7e34; }
+  .error { background: #fbe9e7; color: #b71c1c; }
+</style>
+</head>
+<body>
+  <h1>Solicitar cita médica</h1>
+  <form id="form-cita" novalidate>
+    <label>Médico
+      <select id="medicoId" required>
+        <option value="">Cargando médicos...</option>
+      </select>
+    </label>
+
+    <label>Fecha de la cita
+      <input type="date" id="fecha" required />
+    </label>
+
+    <label>NSS (11 dígitos)
+      <input type="text" id="nss" required inputmode="numeric" maxlength="11" pattern="\d{11}" />
+    </label>
+
+    <label>CURP (18 caracteres)
+      <input type="text" id="curp" required maxlength="18" minlength="18" style="text-transform: uppercase;" />
+    </label>
+
+    <label>Nombre completo
+      <input type="text" id="nombre" required minlength="3" maxlength="80" />
+    </label>
+
+    <label>Teléfono (10 dígitos)
+      <input type="text" id="telefono" required inputmode="numeric" maxlength="10" pattern="\d{10}" />
+    </label>
+
+    <label>Síntomas
+      <textarea id="sintomas" required minlength="3" maxlength="500"></textarea>
+    </label>
+
+    <button type="submit">Solicitar cita</button>
+  </form>
+
+  <div id="resultado" style="display:none;"></div>
+
+<script src="/js/seguridad.js"></script>
+<script>
+  const API_BASE = window.location.origin; // la pagina se sirve desde el mismo servidor Express
+
+  function mostrarResultado(texto, tipo) {
+    const resultado = document.getElementById('resultado');
+    resultado.style.display = 'block';
+    resultado.className = tipo;
+    resultado.textContent = texto; // textContent: nunca interpreta HTML
+  }
+
+  async function cargarMedicos() {
+    const select = document.getElementById('medicoId');
+    try {
+      const res = await fetchConTimeout(`${API_BASE}/api/pacientes/medicos`);
+      const medicos = await res.json();
+      if (!medicos.length) {
+        select.innerHTML = '<option value="">No hay médicos registrados aún</option>';
+        return;
+      }
+      // [IMPL. 1] los datos del servidor se escapan antes de insertarlos
+      select.innerHTML = medicos
+        .map(m => `<option value="${escaparHTML(m.id)}">${escaparHTML(m.nombre)} — ${escaparHTML(m.especialidad)}</option>`)
+        .join('');
+    } catch (err) {
+      select.innerHTML = '<option value="">Error al cargar médicos</option>';
+    }
+  }
+
+  document.getElementById('form-cita').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const body = {
+      medicoId: document.getElementById('medicoId').value,
+      fecha: document.getElementById('fecha').value,
+      nss: document.getElementById('nss').value.trim(),
+      curp: document.getElementById('curp').value.trim().toUpperCase(),
+      nombre: document.getElementById('nombre').value.trim(),
+      telefono: document.getElementById('telefono').value.trim(),
+      sintomas: document.getElementById('sintomas').value.trim(),
+    };
+
+    // [IMPL. 1] Filtro en el front: si algo no cumple, ni siquiera se envia
+    const errores = validarCampos({
+      medicoId: body.medicoId, nss: body.nss, curp: body.curp,
+      nombre: body.nombre, telefono: body.telefono, sintomas: body.sintomas,
+    });
+    if (errores.length) {
+      mostrarResultado('Revisa los datos (filtro del navegador):\n- ' + errores.join('\n- '), 'error');
+      return;
+    }
+
+    try {
+      // [IMPL. 4] si el servidor no responde en 5 s, se cancela
+      const res = await fetchConTimeout(`${API_BASE}/api/pacientes/citas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        mostrarResultado(`Cita agendada con ${data.medico} el ${data.fecha} a las ${data.hora}.`, 'exito');
+      } else {
+        mostrarResultado(textoDeError(data, 'No se pudo agendar la cita'), 'error');
+      }
+    } catch (err) {
+      mostrarResultado(err.message, 'error');
+    }
+  });
+
+  cargarMedicos();
+
+  // No permitir elegir una fecha anterior a hoy
+  const inputFecha = document.getElementById('fecha');
+  // Fecha LOCAL del navegador. toISOString() da la fecha en UTC: en Morelia (UTC-6),
+  // de las 6 p.m. a la medianoche pondria como minimo la fecha de manana.
+  const ahora = new Date();
+  const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+  inputFecha.min = hoy;
+  inputFecha.value = hoy;
+</script>
+</body>
+</html>

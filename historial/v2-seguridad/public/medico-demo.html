@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Panel del médico</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+  input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 14px; padding: 8px 14px; font-size: 0.95rem; cursor: pointer; }
+  #panel { display: none; margin-top: 28px; }
+  .cita { border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .cita .hora { font-weight: 700; }
+  .cita button { background: #b71c1c; color: white; border: none; border-radius: 4px; }
+  #mensaje { margin-top: 12px; padding: 10px; border-radius: 6px; font-size: 0.9rem; white-space: pre-wrap; }
+  .exito { background: #e6f4ea; color: #1e7e34; }
+  .error { background: #fbe9e7; color: #b71c1c; }
+</style>
+</head>
+<body>
+  <h1>Panel del médico</h1>
+
+  <form id="form-login" novalidate>
+    <label>Usuario
+      <input type="text" id="username" required maxlength="30" autocomplete="username" />
+    </label>
+    <label>Contraseña
+      <input type="password" id="password" required maxlength="72" autocomplete="current-password" />
+    </label>
+    <button type="submit">Iniciar sesión</button>
+  </form>
+
+  <div id="mensaje" style="display:none;"></div>
+
+  <div id="panel">
+    <h2 id="saludo"></h2>
+    <button id="btn-refrescar">Refrescar citas de hoy</button>
+    <div id="lista-citas"></div>
+  </div>
+
+<script src="/js/seguridad.js"></script>
+<script>
+  const API_BASE = window.location.origin;
+  let token = null;
+
+  function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensaje');
+    el.style.display = 'block';
+    el.className = tipo;
+    el.textContent = texto;
+  }
+
+  document.getElementById('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    // [IMPL. 1] filtro en el front antes de enviar
+    const errores = validarCampos({ username, password });
+    if (errores.length) { mostrarMensaje('Revisa los datos:\n- ' + errores.join('\n- '), 'error'); return; }
+
+    try {
+      const res = await fetchConTimeout(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        mostrarMensaje(textoDeError(data, 'No se pudo iniciar sesión'), 'error');
+        return;
+      }
+      if (data.role !== 'medico') {
+        mostrarMensaje('Estas credenciales no son de médico (son de administrador). Usa el panel de admin.', 'error');
+        return;
+      }
+
+      token = data.token;
+      document.getElementById('mensaje').style.display = 'none';
+      document.getElementById('form-login').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      document.getElementById('saludo').textContent = `Sesión iniciada como ${username} (expira en ${data.expiresIn})`;
+      cargarCitas();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  });
+
+  async function cargarCitas() {
+    const cont = document.getElementById('lista-citas');
+    cont.innerHTML = 'Cargando...';
+    try {
+      const res = await fetchConTimeout(`${API_BASE}/api/medico/citas`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const citas = await res.json();
+
+      if (!res.ok) {
+        cont.innerHTML = '';
+        mostrarMensaje(textoDeError(citas, 'Error al cargar citas (¿token vencido? vuelve a iniciar sesión)'), 'error');
+        return;
+      }
+      if (!citas.length) {
+        cont.innerHTML = '<p>No tienes citas hoy.</p>';
+        return;
+      }
+      // [IMPL. 1] todo lo que escribio el paciente se escapa: si trae HTML se ve como texto
+      cont.innerHTML = citas.map(c => `
+        <div class="cita" data-id="${escaparHTML(c.id)}">
+          <div class="hora">${escaparHTML(c.hora)} — ${escaparHTML(c.nombre)}</div>
+          <div>Síntomas: ${escaparHTML(c.sintomas)}</div>
+          <div>Tel: ${escaparHTML(c.telefono)} · NSS: ${escaparHTML(c.nss)}</div>
+          <button data-liberar="${escaparHTML(c.id)}">Liberar / terminar cita</button>
+        </div>
+      `).join('');
+
+      cont.querySelectorAll('[data-liberar]').forEach(btn => {
+        btn.addEventListener('click', () => liberarCita(btn.getAttribute('data-liberar')));
+      });
+    } catch (err) {
+      cont.innerHTML = '';
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  async function liberarCita(id) {
+    try {
+      const res = await fetchConTimeout(`${API_BASE}/api/medico/citas/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        mostrarMensaje(textoDeError(data, 'No se pudo liberar la cita'), 'error');
+        return;
+      }
+      mostrarMensaje(`Cita de ${data.cita.nombre} (${data.cita.hora}) liberada.`, 'exito');
+      cargarCitas();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  document.getElementById('btn-refrescar').addEventListener('click', cargarCitas);
+</script>
+</body>
+</html>

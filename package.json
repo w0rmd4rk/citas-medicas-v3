@@ -1,6 +1,6 @@
 {
   "name": "citas-medicas-v3",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "API de citas medicas V3: TypeScript + Zod + helmet + JWT con sesiones + SQLite",
   "main": "dist/index.js",
   "scripts": {

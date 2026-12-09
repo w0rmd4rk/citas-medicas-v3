@@ -3,6 +3,8 @@
 Migración de la V2 a **TypeScript + Zod**, con **helmet**, control de acceso con **JWT + sesiones** y base de datos **SQLite** (better-sqlite3).
 Se conserva todo lo de la V2: rate limit parejo (10 peticiones / 5 min por IP), CORS solo localhost, timeout de 5 s y filtrado contra XSS, SQL injection, NoSQL injection, inyección de comandos y asignación masiva.
 
+> **Versión actual: 3.1.0.** El historial de versiones anteriores (V1 y V2) está en [`historial/`](historial/).
+
 ## Estructura
 
 ```

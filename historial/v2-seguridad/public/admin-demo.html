@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Panel del administrador</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; }
+  h2 { font-size: 1.05rem; margin-top: 32px; }
+  label { display: block; margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+  input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 12px; padding: 8px 14px; font-size: 0.95rem; cursor: pointer; }
+  #panel { display: none; }
+  .item { border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .item button { background: #b71c1c; color: white; border: none; border-radius: 4px; margin-top: 8px; }
+  #mensaje { margin-top: 12px; padding: 10px; border-radius: 6px; font-size: 0.9rem; white-space: pre-wrap; }
+  .exito { background: #e6f4ea; color: #1e7e34; }
+  .error { background: #fbe9e7; color: #b71c1c; }
+  fieldset { border: 1px solid #ddd; border-radius: 6px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Panel del administrador</h1>
+
+  <form id="form-login" novalidate>
+    <label>Usuario
+      <input type="text" id="username" required maxlength="30" autocomplete="username" />
+    </label>
+    <label>Contraseña
+      <input type="password" id="password" required maxlength="72" autocomplete="current-password" />
+    </label>
+    <button type="submit">Iniciar sesión</button>
+  </form>
+
+  <div id="mensaje" style="display:none;"></div>
+
+  <div id="panel">
+    <p id="saludo"></p>
+
+    <h2>Médicos</h2>
+    <fieldset>
+      <legend>Agregar médico</legend>
+      <form id="form-medico" novalidate>
+        <label>Nombre <input type="text" id="m-nombre" required minlength="3" maxlength="80" /></label>
+        <label>Especialidad <input type="text" id="m-especialidad" required minlength="3" maxlength="60" /></label>
+        <label>Username <input type="text" id="m-username" required minlength="3" maxlength="30" /></label>
+        <label>Password <input type="password" id="m-password" required minlength="8" maxlength="72" autocomplete="new-password" /></label>
+        <button type="submit">Agregar médico</button>
+      </form>
+    </fieldset>
+    <button id="btn-refrescar-medicos">Refrescar lista de médicos</button>
+    <div id="lista-medicos"></div>
+
+    <h2>Citas</h2>
+    <button id="btn-refrescar-citas">Refrescar lista de citas</button>
+    <div id="lista-citas"></div>
+  </div>
+
+<script src="/js/seguridad.js"></script>
+<script>
+  const API_BASE = window.location.origin;
+  let token = null;
+
+  function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensaje');
+    el.style.display = 'block';
+    el.className = tipo;
+    el.textContent = texto;
+  }
+
+  // Peticion autenticada con timeout de 5 s [IMPL. 4]
+  async function api(ruta, opciones = {}) {
+    const res = await fetchConTimeout(`${API_BASE}${ruta}`, {
+      ...opciones,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(opciones.headers || {}) },
+    });
+    return { res, data: await res.json() };
+  }
+
+  document.getElementById('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    // [IMPL. 1] filtro en el front antes de enviar
+    const errores = validarCampos({ username, password });
+    if (errores.length) { mostrarMensaje('Revisa los datos:\n- ' + errores.join('\n- '), 'error'); return; }
+
+    try {
+      const res = await fetchConTimeout(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        mostrarMensaje(textoDeError(data, 'No se pudo iniciar sesión'), 'error');
+        return;
+      }
+      if (data.role !== 'administrador') {
+        mostrarMensaje('Estas credenciales no son de administrador (son de médico). Usa el panel de médico.', 'error');
+        return;
+      }
+
+      token = data.token;
+      document.getElementById('mensaje').style.display = 'none';
+      document.getElementById('form-login').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      document.getElementById('saludo').textContent = `Sesión iniciada como administrador (expira en ${data.expiresIn})`;
+      cargarMedicos();
+      cargarCitas();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  });
+
+  document.getElementById('form-medico').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+      nombre: document.getElementById('m-nombre').value.trim(),
+      especialidad: document.getElementById('m-especialidad').value.trim(),
+      username: document.getElementById('m-username').value.trim(),
+      password: document.getElementById('m-password').value,
+    };
+
+    // [IMPL. 1] filtro en el front antes de enviar
+    const errores = validarCampos({
+      nombre: body.nombre, especialidad: body.especialidad,
+      username: body.username, passwordNueva: body.password,
+    });
+    if (errores.length) { mostrarMensaje('Revisa los datos:\n- ' + errores.join('\n- '), 'error'); return; }
+
+    try {
+      const { res, data } = await api('/api/admin/medicos', { method: 'POST', body: JSON.stringify(body) });
+      if (!res.ok) {
+        mostrarMensaje(textoDeError(data, 'No se pudo agregar el médico'), 'error');
+        return;
+      }
+      mostrarMensaje(`Médico "${data.nombre}" agregado correctamente.`, 'exito');
+      e.target.reset();
+      cargarMedicos();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  });
+
+  async function cargarMedicos() {
+    const cont = document.getElementById('lista-medicos');
+    cont.innerHTML = 'Cargando...';
+    try {
+      const { res, data: medicos } = await api('/api/admin/medicos');
+      if (!res.ok) { cont.innerHTML = ''; mostrarMensaje(textoDeError(medicos, 'Error al cargar médicos'), 'error'); return; }
+      if (!medicos.length) { cont.innerHTML = '<p>No hay médicos registrados.</p>'; return; }
+      // [IMPL. 1] salida escapada
+      cont.innerHTML = medicos.map(m => `
+        <div class="item" data-id="${escaparHTML(m.id)}">
+          <strong>${escaparHTML(m.nombre)}</strong> — ${escaparHTML(m.especialidad)} (usuario: ${escaparHTML(m.username)})
+          <br/><button data-eliminar-medico="${escaparHTML(m.id)}">Eliminar médico</button>
+        </div>
+      `).join('');
+      cont.querySelectorAll('[data-eliminar-medico]').forEach(btn => {
+        btn.addEventListener('click', () => eliminarMedico(btn.getAttribute('data-eliminar-medico')));
+      });
+    } catch (err) {
+      cont.innerHTML = '';
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  async function eliminarMedico(id) {
+    try {
+      const { res, data } = await api(`/api/admin/medicos/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) { mostrarMensaje(textoDeError(data, 'No se pudo eliminar'), 'error'); return; }
+      mostrarMensaje('Médico eliminado.', 'exito');
+      cargarMedicos();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  async function cargarCitas() {
+    const cont = document.getElementById('lista-citas');
+    cont.innerHTML = 'Cargando...';
+    try {
+      const { res, data: citas } = await api('/api/admin/citas');
+      if (!res.ok) { cont.innerHTML = ''; mostrarMensaje(textoDeError(citas, 'Error al cargar citas'), 'error'); return; }
+      if (!citas.length) { cont.innerHTML = '<p>No hay citas registradas.</p>'; return; }
+      // [IMPL. 1] salida escapada: lo que escribio el paciente no se ejecuta
+      cont.innerHTML = citas.map(c => `
+        <div class="item" data-id="${escaparHTML(c.id)}">
+          <strong>${escaparHTML(c.fecha)} ${escaparHTML(c.hora)}</strong> — ${escaparHTML(c.nombre)} con ${escaparHTML(c.medicoNombre)} (${escaparHTML(c.estado)})
+          <br/>Síntomas: ${escaparHTML(c.sintomas)}
+          <br/><button data-eliminar-cita="${escaparHTML(c.id)}">Eliminar cita</button>
+        </div>
+      `).join('');
+      cont.querySelectorAll('[data-eliminar-cita]').forEach(btn => {
+        btn.addEventListener('click', () => eliminarCita(btn.getAttribute('data-eliminar-cita')));
+      });
+    } catch (err) {
+      cont.innerHTML = '';
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  async function eliminarCita(id) {
+    try {
+      const { res, data } = await api(`/api/admin/citas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) { mostrarMensaje(textoDeError(data, 'No se pudo eliminar'), 'error'); return; }
+      mostrarMensaje('Cita eliminada.', 'exito');
+      cargarCitas();
+    } catch (err) {
+      mostrarMensaje(err.message, 'error');
+    }
+  }
+
+  document.getElementById('btn-refrescar-medicos').addEventListener('click', cargarMedicos);
+  document.getElementById('btn-refrescar-citas').addEventListener('click', cargarCitas);
+</script>
+</body>
+</html>

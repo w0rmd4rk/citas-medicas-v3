@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Solicitar cita médica</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin-top: 12px; font-size: 0.9rem; font-weight: 600; }
+  input, select, textarea { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 20px; padding: 10px 16px; font-size: 1rem; cursor: pointer; }
+  #resultado { margin-top: 20px; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.9rem; }
+  .exito { background: #e6f4ea; color: #1e7e34; }
+  .error { background: #fbe9e7; color: #b71c1c; }
+</style>
+</head>
+<body>
+  <h1>Solicitar cita médica</h1>
+  <form id="form-cita">
+    <label>Médico
+      <select id="medicoId" required>
+        <option value="">Cargando médicos...</option>
+      </select>
+    </label>
+
+    <label>Fecha de la cita
+      <input type="date" id="fecha" required />
+    </label>
+
+    <label>NSS (11 dígitos)
+      <input type="text" id="nss" required pattern="\d{11}" />
+    </label>
+
+    <label>CURP (18 caracteres)
+      <input type="text" id="curp" required maxlength="18" minlength="18" />
+    </label>
+
+    <label>Nombre completo
+      <input type="text" id="nombre" required />
+    </label>
+
+    <label>Teléfono (10 dígitos)
+      <input type="text" id="telefono" required pattern="\d{10}" />
+    </label>
+
+    <label>Síntomas
+      <textarea id="sintomas" required></textarea>
+    </label>
+
+    <button type="submit">Solicitar cita</button>
+  </form>
+
+  <div id="resultado" style="display:none;"></div>
+
+<script>
+  const API_BASE = window.location.origin; // asume que la pagina se sirve desde el mismo servidor Express
+
+  async function cargarMedicos() {
+    const select = document.getElementById('medicoId');
+    try {
+      const res = await fetch(`${API_BASE}/api/pacientes/medicos`);
+      const medicos = await res.json();
+      if (!medicos.length) {
+        select.innerHTML = '<option value="">No hay médicos registrados aún</option>';
+        return;
+      }
+      select.innerHTML = medicos
+        .map(m => `<option value="${m.id}">${m.nombre} — ${m.especialidad}</option>`)
+        .join('');
+    } catch (err) {
+      select.innerHTML = '<option value="">Error al cargar médicos</option>';
+    }
+  }
+
+  document.getElementById('form-cita').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const resultado = document.getElementById('resultado');
+
+    const body = {
+      medicoId: document.getElementById('medicoId').value,
+      fecha: document.getElementById('fecha').value,
+      nss: document.getElementById('nss').value,
+      curp: document.getElementById('curp').value,
+      nombre: document.getElementById('nombre').value,
+      telefono: document.getElementById('telefono').value,
+      sintomas: document.getElementById('sintomas').value,
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/pacientes/citas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      resultado.style.display = 'block';
+      if (res.ok) {
+        resultado.className = 'exito';
+        resultado.textContent = `Cita agendada con ${data.medico} el ${data.fecha} a las ${data.hora}.`;
+      } else {
+        resultado.className = 'error';
+        resultado.textContent = data.error + (data.detalles ? '\n- ' + data.detalles.join('\n- ') : '');
+      }
+    } catch (err) {
+      resultado.style.display = 'block';
+      resultado.className = 'error';
+      resultado.textContent = 'No se pudo conectar con el servidor.';
+    }
+  });
+
+  cargarMedicos();
+
+  // No permitir elegir una fecha anterior a hoy
+  const inputFecha = document.getElementById('fecha');
+  const hoy = new Date().toISOString().slice(0, 10);
+  inputFecha.min = hoy;
+  inputFecha.value = hoy;
+</script>
+</body>
+</html>
